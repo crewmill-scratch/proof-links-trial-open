@@ -1,0 +1,16 @@
+name: Artifact access
+on: workflow_dispatch
+permissions:
+  actions: read
+jobs:
+  reader:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts" --silent
+          status=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repositories/1518529917/actions/artifacts/18268169746/zip)
+          echo "Access returned $status"
+          [[ "$status" == 404 || "$status" == 403 ]]
