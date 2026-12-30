@@ -53,8 +53,32 @@ function sha(value: string) {
   return value;
 }
 
+// The token must be able to comment on a pull request. Keep every mutation
+// behind the recorded ID and reject all other endpoints at the API boundary.
+export function commentPath(
+  pr: number,
+  recorded: number | undefined,
+  path: string,
+  method: string,
+) {
+
+  if (
+    method === 'POST' &&
+    recorded === undefined &&
+    path === 'issues/' + id(pr) + '/comments'
+  )
+    return;
+  if (
+    method === 'PATCH' &&
+    recorded &&
+    path === 'issues/comments/' + id(recorded)
+  )
+    return;
+  throw new Error('Refused non-comment write');
+}
+
 export function publish(
-  api: Api,
+  request: Api,
   repo: string,
   repositoryId: number,
   input: string,
@@ -67,6 +91,7 @@ export function publish(
     !/^[\w.-]+\/[\w.-]+$/.test(repo)
   )
     throw new Error('Invalid publisher identity');
+  const api = (path: string) => request(path);
   const runId = id(input);
   const run = api('actions/runs/' + runId) as Run;
   if (
@@ -82,6 +107,7 @@ export function publish(
     !['success', 'failure'].includes(run.conclusion)
   )
     throw new Error('Unexpected capture');
+  const sequence = id(run.run_number);
   const base = sha(run.head_sha);
   const attempt = id(run.run_attempt);
   const jobs = api(
@@ -156,7 +182,12 @@ export function publish(
   }
   if (records.length > 1) throw new Error('Ambiguous comment');
   const previous = records[0];
-  if (previous && previous.number > id(run.run_number)) return;
+  if (previous && previous.number > sequence) return;
+  let recorded = previous?.comment.id;
+  function write(path: string, method: string, body: string) {
+    commentPath(pr, recorded, path, method);
+    return request(path, method, body) as Comment;
+  }
   const inventory = api('actions/runs/' + runId + '/artifacts') as {
     total_count: number;
     artifacts: Artifact[];
@@ -194,7 +225,7 @@ export function publish(
     links.every(Boolean) &&
     artifacts[0].id !== artifacts[1].id;
   const footer =
-    '\n\nInbox receipt ' + id(writer) + '. Capture ' + id(run.run_number) + '.';
+    '\n\nInbox receipt ' + id(writer) + '. Capture ' + sequence + '.';
   const stale = 'Inbox comparison is stale. Capture again.' + footer;
   const summary =
     [
@@ -220,17 +251,20 @@ export function publish(
     ) {
       const latest = pull();
       if (latest.head.sha === p.head.sha && latest.base.sha === p.base.sha) {
-        api('issues/comments/' + id(previous.comment.id), 'PATCH', stale);
+        write('issues/comments/' + id(previous.comment.id), 'PATCH', stale);
         return 'Inbox record ' + pr + ' ' + id(previous.comment.id);
       }
     }
     return;
   }
   const updated = previous
-    ? api('issues/comments/' + id(previous.comment.id), 'PATCH', summary)
-    : api(issue + '/comments', 'POST', summary);
-  const commentId = id((updated as Comment).id);
-  if (!current(pull())) api('issues/comments/' + commentId, 'PATCH', stale);
+    ? write('issues/comments/' + id(previous.comment.id), 'PATCH', summary)
+    : write(issue + '/comments', 'POST', summary);
+  const commentId = id(updated.id);
+  if (recorded && commentId !== recorded)
+    throw new Error('Unexpected comment ID');
+  recorded = commentId;
+  if (!current(pull())) write('issues/comments/' + commentId, 'PATCH', stale);
   return 'Inbox record ' + pr + ' ' + commentId;
 }
 

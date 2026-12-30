@@ -43,8 +43,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
-      pull-requests: read
-      issues: write
+      pull-requests: write
     outputs:
       record: ${{ steps.comment.outputs.record }}
     steps:
