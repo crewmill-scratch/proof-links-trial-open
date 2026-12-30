@@ -1,16 +1,14 @@
-name: Artifact access
+name: Synthetic inventory evidence
 on: workflow_dispatch
 permissions:
   actions: read
+  pull-requests: read
 jobs:
-  reader:
+  inspect:
     runs-on: ubuntu-24.04
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -eu
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts" --silent
-          status=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repositories/1518529917/actions/artifacts/18268169746/zip)
-          echo "Access returned $status"
-          [[ "$status" == 404 || "$status" == 403 ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/52823680365/artifacts" --jq '.artifacts[]|[.id,.name]'
+          gh api "repos/$GITHUB_REPOSITORY/issues/7/comments" --jq '.[]|select(.user.login=="github-actions[bot]")|[.id, (.body|contains("Evidence missing")), (.body|contains("/artifacts/"))]'
