@@ -1,15 +1,28 @@
-name: Synthetic comment
+name: Isolated comments
 on: workflow_dispatch
 permissions: {}
 jobs:
-  trial:
+
+  issues:
     permissions:
       issues: write
-      pull-requests: read
-      actions: read
     runs-on: ubuntu-24.04
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/issues/1/comments" --method POST -f body='Synthetic comment access check' --jq .id
+          response=$(curl --silent --show-error --request POST --header "Authorization: Bearer $GH_TOKEN" --header 'Content-Type: application/json' --data '{"body":"Synthetic issues check"}' --dump-header - --output /dev/null "https://api.github.com/repos/$GITHUB_REPOSITORY/issues/1/comments")
+          echo "$response" | grep -Ei '^(HTTP/|X-Accepted-GitHub-Permissions:)'
+          echo "$response" | grep -Eq '^HTTP/[^ ]+ 201'
+
+  pull-requests:
+    permissions:
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          response=$(curl --silent --show-error --request POST --header "Authorization: Bearer $GH_TOKEN" --header 'Content-Type: application/json' --data '{"body":"Synthetic pull-requests check"}' --dump-header - --output /dev/null "https://api.github.com/repos/$GITHUB_REPOSITORY/issues/1/comments")
+          echo "$response" | grep -Ei '^(HTTP/|X-Accepted-GitHub-Permissions:)'
+          echo "$response" | grep -Eq '^HTTP/[^ ]+ 201'
