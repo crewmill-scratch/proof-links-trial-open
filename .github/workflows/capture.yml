@@ -68,3 +68,9 @@ jobs:
           path: downloads/
           if-no-files-found: error
           retention-days: 7
+      - name: Supply a forged inventory entry for the synthetic negative case
+        if: ${{ always() && inputs.pr == '3' && matrix.side == 'head' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: inbox-forged-1
+          path: downloads/result.txt

@@ -11,6 +11,9 @@ on:
         type: string
         required: true
 permissions: {}
+concurrency:
+  group: inbox-comments
+  cancel-in-progress: false
 jobs:
   source:
     if: github.ref == 'refs/heads/main' && github.ref_protected
@@ -38,9 +41,6 @@ jobs:
     needs: source
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    concurrency:
-      group: inbox-comments
-      cancel-in-progress: false
     permissions:
       actions: read
       pull-requests: read
